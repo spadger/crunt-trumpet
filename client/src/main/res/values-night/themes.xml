@@ -1,5 +1,5 @@
 <resources>
     <style name="Theme.CruntClient" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#101917</item>
+        <item name="android:windowBackground">#101827</item>
     </style>
 </resources>

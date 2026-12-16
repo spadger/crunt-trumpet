@@ -142,11 +142,11 @@ internal fun BlastScreen(
 
 @Composable
 private fun BlastHeader() {
-    Surface(shape = RoundedCornerShape(28.dp), color = Color(0xFF103C32)) {
+    Surface(shape = RoundedCornerShape(28.dp), color = Color(0xFF1A3D70)) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Brush.linearGradient(listOf(Color(0xFF102F2A), Color(0xFF185647))))
+                .background(Brush.linearGradient(listOf(Color(0xFF142E52), Color(0xFF244E86))))
                 .padding(22.dp),
         ) {
             Row(
@@ -159,7 +159,7 @@ private fun BlastHeader() {
                 ) {
                     Text(
                         text = stringResource(R.string.app_name),
-                        color = Color(0xFFAAE9D2),
+                        color = Color(0xFFB8D6FF),
                         style = MaterialTheme.typography.labelLarge,
                     )
                     Text(
@@ -171,7 +171,7 @@ private fun BlastHeader() {
                     )
                     Text(
                         text = stringResource(R.string.screen_description),
-                        color = Color(0xFFD8EEE6),
+                        color = Color(0xFFDDEAFF),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -189,7 +189,7 @@ private fun Waveform() {
     Surface(
         modifier = Modifier.size(56.dp),
         shape = RoundedCornerShape(18.dp),
-        color = Color(0xFF2B6455),
+        color = Color(0xFF355E96),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(28.dp)) {
@@ -198,7 +198,7 @@ private fun Waveform() {
                     val x = size.width * (index + 1) / (amplitudes.size + 1)
                     val halfHeight = size.height * amplitude / 2
                     drawLine(
-                        color = Color(0xFFC8F5E5),
+                        color = Color(0xFFCEE4FF),
                         start = Offset(x, center.y - halfHeight),
                         end = Offset(x, center.y + halfHeight),
                         strokeWidth = 2.dp.toPx(),
