@@ -4,52 +4,59 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
-import android.telephony.ServiceState
+import android.provider.Settings
 import android.util.Log
-import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat.startForegroundService
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
-class MainActivity : AppCompatActivity() {
-
-    companion object {
-        var startedService = false
-        const val MESSAGE_EXTRAS_KEY = "__message__"
-        const val COLOUR_EXTRAS_KEY = "__colour__"
-    }
+class MainActivity : ComponentActivity() {
+    private var canReopenAlerts by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val bars = SystemBarStyle.dark(Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
 
-        Log.i("main", "XXXXXXXXXXX")
-
-        setContentView(R.layout.activity_main)
-
-        if (!startedService) {
-            val service = startForegroundService(Intent(this, ListenerService::class.java))
-            startedService = true
+        setContent {
+            val blast = BlastPlayback.frame
+            BackHandler(enabled = blast != null) {}
+            TrumpetScreen(
+                blast = blast,
+                onEnableReopening = if (canReopenAlerts) null else ::openReopeningSettings,
+            )
         }
+
+        startForegroundService(Intent(this, ListenerService::class.java))
     }
 
     override fun onResume() {
         super.onResume()
+        canReopenAlerts = Settings.canDrawOverlays(this)
+        BlastPlayback.activityResumed = true
+    }
 
-        if (intent.extras?.containsKey(MESSAGE_EXTRAS_KEY) == true) {
-            val message = intent.extras?.getString(MESSAGE_EXTRAS_KEY)!!
-            val colour = intent.extras?.getInt(COLOUR_EXTRAS_KEY)!!
-            findViewById<TextView>(R.id.txtMain).apply {
-                text = message
-                setBackgroundColor(colour)
-            }
-        }
+    override fun onPause() {
+        BlastPlayback.activityResumed = false
+        super.onPause()
+    }
+
+    private fun openReopeningSettings() {
+        startActivity(
+            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")),
+        )
     }
 }
 
 class StartReceiver : BroadcastReceiver() {
-
     override fun onReceive(context: Context, intent: Intent) {
-
         Log.w("BOOT", "YEah, booting now!")
 
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {

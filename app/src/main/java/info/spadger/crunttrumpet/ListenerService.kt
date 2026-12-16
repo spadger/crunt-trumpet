@@ -7,23 +7,28 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.graphics.Color
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.pusher.client.Pusher
 import com.pusher.client.PusherOptions
-import com.pusher.client.channel.Channel
 import com.pusher.client.connection.ConnectionEventListener
 import com.pusher.client.connection.ConnectionState
 import com.pusher.client.connection.ConnectionStateChange
+import org.json.JSONException
 import org.json.JSONObject
+import java.time.Instant
+import java.time.format.DateTimeParseException
 
 class ListenerService : Service() {
     override fun onBind(p0: Intent?): IBinder? {
         TODO("Not yet implemented")
     }
 
-    private var run = true
+    private var pusher: Pusher? = null
+    private val handler = Handler(Looper.getMainLooper())
 
     companion object {
         const val CHANNEL_ID = "superchan"
@@ -36,38 +41,52 @@ class ListenerService : Service() {
         startForeground(1, notification)
 
 
-        val channel = createPusherChannel()
-        channel.bind("message") { event ->
-            Log.i("Pusher", "Received event with data: $event")
-
-            val payload = JSONObject(event.data)
-            val message = payload.getString("message")
-            val numSeconds = payload.getInt("numSeconds")
-
-            for(i in 0..numSeconds){
-
-                val colour = if(i%2==0) Color.RED else Color.BLUE
-                val uiIntent = Intent(this, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra(MainActivity.MESSAGE_EXTRAS_KEY, message)
-                    .putExtra(MainActivity.COLOUR_EXTRAS_KEY, colour)
-
-                startActivity(uiIntent)
-                Thread.sleep(1000)
-            }
+        if (pusher == null) {
+            pusher = connectPusher()
         }
 
         super.onStartCommand(intent, flags, startId)
         return START_STICKY
     }
 
-    private fun createPusherChannel(): Channel {
+    override fun onDestroy() {
+        pusher?.disconnect()
+        pusher = null
+        handler.removeCallbacksAndMessages(null)
+        BlastPlayback.stop()
+        super.onDestroy()
+    }
+
+    private fun showBlast(data: String) {
+        val message: String
+        val seconds: Int
+        val expiresAt: Instant?
+        try {
+            val payload = JSONObject(data)
+            message = payload.getString("message")
+            seconds = payload.getInt("numSeconds")
+            expiresAt = if (payload.has("ttl")) Instant.parse(payload.getString("ttl")) else null
+        } catch (error: JSONException) {
+            Log.w("Pusher", "Ignoring malformed blast payload", error)
+            return
+        } catch (_: DateTimeParseException) {
+            Log.w("Pusher", "Ignoring blast with invalid ttl")
+            return
+        }
+        handler.post {
+            if (expiresAt != null && !expiresAt.isAfter(Instant.now())) return@post
+            if (pusher != null) BlastPlayback.start(this, message, seconds)
+        }
+    }
+
+    private fun connectPusher(): Pusher {
         val options = PusherOptions()
         options.setCluster("eu");
 
-        You need your api key here...
-        val pusher = Pusher("XXXX", options)
+        your api key here...
+        val pusher = Pusher("xxx", options)
 
+        pusher.subscribe("general").bind("message") { event -> showBlast(event.data) }
         pusher.connect(object : ConnectionEventListener {
             override fun onConnectionStateChange(change: ConnectionStateChange) {
                 Log.i(
@@ -88,8 +107,7 @@ class ListenerService : Service() {
             }
         }, ConnectionState.ALL)
 
-        val channel = pusher.subscribe("general")
-        return channel
+        return pusher
     }
 
     private fun createServiceNotification(): Notification {

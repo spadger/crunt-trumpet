@@ -1,9 +1,5 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.CruntClient" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+<resources>
+    <style name="Theme.CruntClient" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F2F7F5</item>
     </style>
-
-    <style name="Theme.CruntClient" parent="Base.Theme.CruntClient" />
 </resources>
