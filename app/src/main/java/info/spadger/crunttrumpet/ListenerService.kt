@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -29,9 +31,27 @@ class ListenerService : Service() {
 
     private var pusher: Pusher? = null
     private val handler = Handler(Looper.getMainLooper())
+    private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
+    private val reconnect = Runnable {
+        pusher?.takeIf { it.connection.state == ConnectionState.DISCONNECTED }?.connect()
+    }
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            if (pusher?.connection?.state == ConnectionState.DISCONNECTED) {
+                handler.removeCallbacks(reconnect)
+                reconnect.run()
+            }
+        }
+    }
 
     companion object {
         const val CHANNEL_ID = "superchan"
+        private const val RECONNECT_DELAY_MILLIS = 30_000L
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        connectivity.registerDefaultNetworkCallback(networkCallback, handler)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -50,9 +70,11 @@ class ListenerService : Service() {
     }
 
     override fun onDestroy() {
-        pusher?.disconnect()
+        val client = pusher
         pusher = null
+        connectivity.unregisterNetworkCallback(networkCallback)
         handler.removeCallbacksAndMessages(null)
+        client?.disconnect()
         BlastPlayback.stop()
         super.onDestroy()
     }
@@ -93,6 +115,14 @@ class ListenerService : Service() {
                     "Pusher",
                     "State changed from ${change.previousState} to ${change.currentState}"
                 )
+                handler.post {
+                    if (this@ListenerService.pusher !== pusher) return@post
+                    handler.removeCallbacks(reconnect)
+                    // The SDK stops retrying when it reaches DISCONNECTED.
+                    if (change.currentState == ConnectionState.DISCONNECTED) {
+                        handler.postDelayed(reconnect, RECONNECT_DELAY_MILLIS)
+                    }
+                }
             }
 
             override fun onError(
